@@ -19,8 +19,12 @@
 <script>
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');let W,H,DPR;
 function resize(){DPR=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
-const keys={},mouse={x:0,y:0,down:false};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='r'||e.key==='R')rearm()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-canvas.addEventListener('mousemove',e=>{mouse.x=(e.clientX-W/2)/(W/2);mouse.y=(e.clientY-H/2)/(H/2)});canvas.addEventListener('mousedown',()=>mouse.down=true);addEventListener('mouseup',()=>mouse.down=false);
+const keys={},mouse={x:0,y:0,down:false};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(e.key.toLowerCase()))e.preventDefault();if(e.key.toLowerCase()==='r')rearm()});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(e.key.toLowerCase()))e.preventDefault()});
+canvas.addEventListener('mousemove',e=>{mouse.x=(e.clientX-W/2)/(W/2);mouse.y=(e.clientY-H/2)/(H/2)});
+canvas.addEventListener('mousedown',e=>{if(e.button===0)mouse.down=true});
+addEventListener('mouseup',e=>{if(e.button===0)mouse.down=false});
 let running=false,won=false,score=0,ammo=38,health=100,cool=0,terrainT=0,flash=0,tilt=0,yaw=0,alt=420,shake=0;
 const enemies=[];for(let i=0;i<13;i++)enemies.push({x:(i%5-2)*430+(Math.random()*120-60),z:800+i*260+(Math.random()*160),type:i%4===0?'sam':'tank',alive:true,fire:Math.random()*2});
 for(let i=0;i<150;i++){}
@@ -31,7 +35,12 @@ function rearm(){if(running&&ammo<38){ammo=Math.min(38,ammo+38);document.getElem
 document.getElementById('launch').onclick=()=>{document.getElementById('start').classList.add('hide');running=true};document.getElementById('again').onclick=()=>location.reload();
 function fire(){if(!running||cool>0||ammo<=0)return;ammo--;cool=.09;flash=.09;projectiles.push({x:yaw*1.0,y:-tilt,z:terrainT+780,sx:(mouse.x*.7+Math.random()*.02),sy:(mouse.y*.45+Math.random()*.02)});document.getElementById('ammo').textContent=String(ammo).padStart(3,'0')}
 canvas.addEventListener('click',fire);document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});
-let touchMove={x:0,y:0};const stick=document.getElementById('stick');stick.addEventListener('pointermove',e=>{const r=stick.getBoundingClientRect();touchMove.x=(e.clientX-(r.left+r.width/2))/(r.width/2);touchMove.y=(e.clientY-(r.top+r.height/2))/(r.height/2)});stick.addEventListener('pointerup',()=>touchMove={x:0,y:0});
+let touchMove={x:0,y:0};const stick=document.getElementById('stick');
+function moveStick(e){const r=stick.getBoundingClientRect();touchMove.x=Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(r.width/2)));touchMove.y=Math.max(-1,Math.min(1,(e.clientY-(r.top+r.height/2))/(r.height/2)))}
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);moveStick(e)});
+stick.addEventListener('pointermove',e=>{if(e.buttons||stick.hasPointerCapture(e.pointerId))moveStick(e)});
+stick.addEventListener('pointerup',e=>{touchMove={x:0,y:0};try{stick.releasePointerCapture(e.pointerId)}catch(_){}});
+stick.addEventListener('pointercancel',()=>touchMove={x:0,y:0});
 function line(x1,y1,x2,y2,c,w=1){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
 function worldToScreen(wx,wz){let rel=wz-terrainT;if(rel<20)return null;let scale=H/(rel*.82);let sx=W/2+(wx-yaw*220)*scale*.9/14;let sy=H*.58+(alt-420)*.18-scale*0.02;return {x:sx,y:sy,s:scale}}
 function update(dt){if(!running)return;cool-=dt;flash-=dt;let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+(touchMove.x||0);let my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+(touchMove.y||0);tilt+=(mouse.y*.22+(my*.25)-tilt)*dt*3;yaw+=(mouse.x*.16+(mx*.12)-yaw*1.8)*dt*2;if(alt<180||alt>650)health-=dt*5;terrainT+=dt*(146);alt+=(-(my)*55-alt)*dt*.8;if(mouse.down||keys[' '])fire();shake*=.9;
